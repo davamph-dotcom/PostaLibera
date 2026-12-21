@@ -1,0 +1,11 @@
+PostaLibera - avvisi di terze parti
+
+Provider v1: Mail.tm (https://mail.tm) - API pubbliche documentate su
+https://docs.mail.tm . Gli indirizzi creati vivono sui domini condivisi
+di Mail.tm e il servizio e' di sola ricezione. PostaLibera non e'
+affiliata a Mail.tm.
+
+Librerie open source usate (licenze nei rispettivi progetti):
+- AndroidX / Jetpack Compose / WorkManager (Apache-2.0)
+- Kotlin e kotlinx.coroutines (Apache-2.0)
+- OkHttp (Apache-2.0)
