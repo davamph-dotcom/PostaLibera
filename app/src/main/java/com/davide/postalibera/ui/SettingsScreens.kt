@@ -209,6 +209,7 @@ fun SettingsScreen(
             }
         }
         item { SuiteAppsCard(onMessage) }
+        item { SuiteUpdateCard(onMessage) }
         item { ShareAppCard(onMessage) }
         item { InfoCard() }
         item { LogCard(onMessage) }

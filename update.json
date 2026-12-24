@@ -1,0 +1,10 @@
+{
+  "package": "com.davide.postalibera",
+  "versionCode": 1,
+  "versionName": "1.0.0",
+  "apkUrl": "https://github.com/davamph-dotcom/PostaLibera/releases/latest/download/PostaLibera.apk",
+  "sha256": "ba382740da36e8b7ddbc5223c5e2b340dd4e6796bdc3698fdad06d2a5699d4ca",
+  "sizeBytes": 11554755,
+  "changelog": "Ultima Release pubblicata: v1.0.0. La versione con Aggiornamenti OTA si installa una volta a mano; le successive arriveranno da qui dopo la pubblicazione dell'asset Release.",
+  "available": true
+}
