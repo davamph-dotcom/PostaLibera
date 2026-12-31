@@ -268,7 +268,7 @@ private fun InfoCard() {
     SuiteCard {
         CardTitle("Info, limiti e licenze")
         BodyText(
-            "• PostaLibera v1.1.1: nuova icona suite; animazioni interfaccia SuiteMotion (Fluido predefinito, Morbido/Vivace in Aspetto; liste, email e codici mai animati). Aggregatore di caselle separate per newsletter e " +
+            "• PostaLibera v1.1.2: corretta la prima schermata che all'apertura restava spostata a destra e tagliata (regressione animazioni SuiteMotion); nuova icona suite; animazioni interfaccia SuiteMotion (Fluido predefinito, Morbido/Vivace in Aspetto; liste, email e codici mai animati). Aggregatore di caselle separate per newsletter e " +
                 "registrazioni, codice originale, senza pubblicità.\n" +
                 "• Provider v1 Mail.tm (mail.tm): indirizzi gratuiti su domini condivisi, " +
                 "sola ricezione, nessun invio. Alcuni servizi bloccano i domini " +
