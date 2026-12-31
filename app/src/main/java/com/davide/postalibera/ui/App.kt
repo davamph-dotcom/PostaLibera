@@ -1,9 +1,14 @@
 package com.davide.postalibera.ui
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +35,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.AlternateEmail
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.ContentCopy
@@ -86,7 +92,7 @@ import com.davide.postalibera.ui.theme.PostaLiberaTheme
 import com.davide.postalibera.ui.theme.isDarkTheme
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun PostaApp(onExit: () -> Unit) {
     val ctx = LocalContext.current
@@ -102,6 +108,20 @@ fun PostaApp(onExit: () -> Unit) {
 
     var tab by remember { mutableStateOf(Tab.HOME) }
     var showAppearance by remember { mutableStateOf(false) }
+    // Pannello rapido (v1.1.3): pressione lunga sull'ingranaggio,
+    // overlay sopra la sezione corrente, hint una tantum.
+    var showQuickPanel by remember { mutableStateOf(false) }
+    var quickHintSeen by remember {
+        mutableStateOf(ctx.getSharedPreferences(
+            SuiteMotionPrefs.PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(QuickPanelLogic.HINT_KEY, false))
+    }
+    fun dismissQuickHint() {
+        quickHintSeen = true
+        ctx.getSharedPreferences(
+            SuiteMotionPrefs.PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(QuickPanelLogic.HINT_KEY, true).apply()
+    }
     var openMessage by remember { mutableStateOf<MailMessageSummary?>(null) }
     var mailFilterAccountId by remember { mutableStateOf<String?>(null) }
     var confirmExit by remember { mutableStateOf(false) }
@@ -117,12 +137,14 @@ fun PostaApp(onExit: () -> Unit) {
             mailFilterAccountId = req.second
             openMessage = null
             showAppearance = false
+            showQuickPanel = false
         }
         OpenRequest.flow.value = null
     }
 
     BackHandler {
         when {
+            showQuickPanel -> showQuickPanel = false
             openMessage != null -> openMessage = null
             showAppearance -> showAppearance = false
             tab != Tab.HOME -> tab = Tab.HOME
@@ -252,29 +274,92 @@ fun PostaApp(onExit: () -> Unit) {
                         .padding(end = 18.dp, bottom = 112.dp),
                     contentAlignment = Alignment.BottomEnd,
                 ) {
-                    Box(
-                        Modifier.size(64.dp)
-                            .shadow(10.dp, RoundedCornerShape(22.dp))
-                            .clip(RoundedCornerShape(22.dp))
-                            .background(
-                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.82f)
+                    Column(horizontalAlignment = Alignment.End) {
+                        if (!showQuickPanel &&
+                            QuickPanelLogic.shouldShowHint(quickHintSeen)) {
+                            Row(
+                                Modifier.padding(bottom = 8.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(MaterialTheme.colorScheme
+                                        .surfaceContainerHigh.copy(alpha = 0.95f))
+                                    .padding(start = 12.dp, end = 4.dp,
+                                        top = 4.dp, bottom = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text("Tieni premuto: pannello rapido",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 1, softWrap = false)
+                                Box(
+                                    Modifier.size(32.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable { dismissQuickHint() },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(Icons.Filled.Close,
+                                        contentDescription = "Chiudi suggerimento",
+                                        modifier = Modifier.size(16.dp))
+                                }
+                            }
+                        }
+                        val gearInteraction = remember { MutableInteractionSource() }
+                        Box(
+                            Modifier.size(64.dp)
+                                .suitePressScale(gearInteraction, small = true)
+                                .shadow(10.dp, RoundedCornerShape(22.dp))
+                                .clip(RoundedCornerShape(22.dp))
+                                .background(
+                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.82f)
+                                )
+                                .border(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+                                    RoundedCornerShape(22.dp),
+                                )
+                                .combinedClickable(
+                                    interactionSource = gearInteraction,
+                                    indication = null,
+                                    onClick = { showAppearance = true },
+                                    onLongClick = {
+                                        dismissQuickHint()
+                                        showQuickPanel = true
+                                    },
+                                    onLongClickLabel = "Apri pannello rapido",
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                Icons.Filled.Settings, contentDescription = "Aspetto",
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(30.dp),
                             )
-                            .border(
-                                1.dp,
-                                MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
-                                RoundedCornerShape(22.dp),
-                            )
-                            .suiteClickable(small = true) { showAppearance = true },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            Icons.Filled.Settings, contentDescription = "Aspetto",
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(30.dp),
-                        )
+                        }
                     }
                 }
             }
+            // Pannello rapido sopra la sezione corrente: cambi immediati,
+            // caselle/messaggi/codici e sezione intatti.
+            QuickPanelSheet(
+                visible = showQuickPanel && !showAppearance && openMessage == null,
+                themeMode = themeMode,
+                onThemeMode = { themeMode = it; store.themeMode = it },
+                motionEnabled = motionEnabled,
+                onMotionEnabled = {
+                    motionEnabled = it
+                    SuiteMotionPrefs.setEnabled(ctx, it)
+                },
+                motionStyle = motionStyle,
+                onMotionStyle = {
+                    motionStyle = it
+                    SuiteMotionPrefs.setStyle(ctx, it)
+                },
+                background = background,
+                onBackground = { background = it; store.background = it },
+                onOpenAppearance = {
+                    showQuickPanel = false
+                    showAppearance = true
+                },
+                onDismiss = { showQuickPanel = false },
+            )
         }
         if (confirmExit) {
             AlertDialog(

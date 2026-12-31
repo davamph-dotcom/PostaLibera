@@ -268,7 +268,7 @@ private fun InfoCard() {
     SuiteCard {
         CardTitle("Info, limiti e licenze")
         BodyText(
-            "• PostaLibera v1.1.2: corretta la prima schermata che all'apertura restava spostata a destra e tagliata (regressione animazioni SuiteMotion); nuova icona suite; animazioni interfaccia SuiteMotion (Fluido predefinito, Morbido/Vivace in Aspetto; liste, email e codici mai animati). Aggregatore di caselle separate per newsletter e " +
+            "• PostaLibera v1.1.3: pannello rapido con pressione lunga sull'ingranaggio (tema, animazioni e sfondo al volo restando nella sezione; caselle, messaggi e codici intatti); v1.1.2 corretta la prima schermata spostata a destra all'apertura; nuova icona suite; animazioni interfaccia SuiteMotion (Fluido predefinito, Morbido/Vivace in Aspetto; liste, email e codici mai animati). Aggregatore di caselle separate per newsletter e " +
                 "registrazioni, codice originale, senza pubblicità.\n" +
                 "• Provider v1 Mail.tm (mail.tm): indirizzi gratuiti su domini condivisi, " +
                 "sola ricezione, nessun invio. Alcuni servizi bloccano i domini " +
@@ -469,9 +469,12 @@ fun AppearanceScreen(
 }
 
 @Composable
-private fun BackgroundPreview(style: BackgroundStyle) {
+internal fun BackgroundPreview(
+    style: BackgroundStyle,
+    modifier: Modifier = Modifier.size(width = 72.dp, height = 52.dp),
+) {
     Box(
-        Modifier.size(width = 72.dp, height = 52.dp)
+        modifier
             .clip(RoundedCornerShape(14.dp))
             .background(
                 when (style) {

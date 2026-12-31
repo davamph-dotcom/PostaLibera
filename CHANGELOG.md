@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.1.3] - 2026-12-31
+
+- Pannello rapido: pressione lunga sull'ingranaggio flottante apre tema Chiaro/Scuro/Sistema, animazioni SuiteMotion (on/off, Morbido/Fluido/Vivace) e i 4 sfondi con anteprima, con effetto immediato restando sulla sezione corrente. Chiusura con tocco fuori, trascino in giù o Indietro; pulsante "Apri Aspetto completo"; suggerimento una tantum; tocco singolo invariato verso Aspetto. Caselle, messaggi, codici e notifiche intatti.
+
 ## [1.1.2] - 2026-12-31
 
 - Corretta la regressione SuiteMotion all'apertura: la prima schermata restava spostata a destra e tagliata fuori schermo perché la transizione partiva da progresso 1 e si assestava solo al cambio sezione. Ora nasce assestata (progresso iniziale 0, con test di regressione); animazioni al cambio sezione invariate. Nessuna funzione cambiata.
