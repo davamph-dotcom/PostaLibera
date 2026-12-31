@@ -5,7 +5,6 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,11 +17,14 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -50,19 +52,15 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -99,6 +97,8 @@ fun PostaApp(onExit: () -> Unit) {
     var palette by remember { mutableStateOf(store.palette) }
     var animated by remember { mutableStateOf(store.animated) }
     var glass by remember { mutableStateOf(store.glassIntensity) }
+    var motionEnabled by remember { mutableStateOf(SuiteMotionPrefs.isEnabled(ctx)) }
+    var motionStyle by remember { mutableStateOf(SuiteMotionPrefs.style(ctx)) }
 
     var tab by remember { mutableStateOf(Tab.HOME) }
     var showAppearance by remember { mutableStateOf(false) }
@@ -131,53 +131,61 @@ fun PostaApp(onExit: () -> Unit) {
     }
 
     PostaLiberaTheme(background, themeMode, palette, glass) {
+      CompositionLocalProvider(
+        // SuiteMotion in pausa durante rete/caricamento: contenuto,
+        // liste e codici mai disturbati mentre Mail.tm risponde.
+        LocalSuiteMotionEnabled provides
+            (motionEnabled && rememberSystemAnimationsEnabled() &&
+                !state.refreshing && !state.busy),
+        LocalSuiteMotionStyle provides motionStyle,
+      ) {
+        SuiteMotionWarmUp()
         Box(Modifier.fillMaxSize()) {
-            AppBackground(background, isDarkTheme(themeMode), animated)
+            AppBackground(
+                background, isDarkTheme(themeMode),
+                animated && !state.refreshing && !state.busy,
+            )
             Scaffold(
                 containerColor = Color.Transparent,
                 snackbarHost = { SnackbarHost(snackbar) },
                 bottomBar = {
                     if (openMessage == null && !showAppearance) {
-                        NavigationBar {
-                            NavigationBarItem(
-                                selected = tab == Tab.HOME,
-                                onClick = { tab = Tab.HOME },
-                                icon = { Icon(Icons.Filled.Home, contentDescription = "Home") },
-                                label = { Text("Home", maxLines = 1, softWrap = false) },
-                            )
-                            NavigationBarItem(
-                                selected = tab == Tab.INDIRIZZI,
-                                onClick = { tab = Tab.INDIRIZZI },
-                                icon = {
-                                    Icon(Icons.Filled.AlternateEmail, contentDescription = "Indirizzi")
-                                },
-                                label = { Text("Indirizzi", maxLines = 1, softWrap = false) },
-                            )
-                            NavigationBarItem(
-                                selected = tab == Tab.POSTA,
-                                onClick = { tab = Tab.POSTA },
-                                icon = {
-                                    BadgedBox(badge = {
-                                        if (state.totalUnread > 0) {
-                                            Badge { Text(state.totalUnread.toString()) }
-                                        }
-                                    }) {
-                                        Icon(Icons.Filled.Mail, contentDescription = "Posta")
-                                    }
-                                },
-                                label = { Text("Posta", maxLines = 1, softWrap = false) },
-                            )
-                            NavigationBarItem(
-                                selected = tab == Tab.IMPOSTAZIONI,
-                                onClick = { tab = Tab.IMPOSTAZIONI },
-                                icon = { Icon(Icons.Filled.Settings, contentDescription = "Impostazioni") },
-                                label = { Text("Impostazioni", maxLines = 1, softWrap = false) },
-                            )
-                        }
+                        SuiteTabBar(
+                            items = Tab.entries,
+                            selected = tab,
+                            label = { it.label },
+                            icon = { t ->
+                                when (t) {
+                                    Tab.HOME -> Icons.Filled.Home
+                                    Tab.INDIRIZZI -> Icons.Filled.AlternateEmail
+                                    Tab.POSTA -> Icons.Filled.Mail
+                                    Tab.IMPOSTAZIONI -> Icons.Filled.Settings
+                                }
+                            },
+                            badge = { t ->
+                                if (t == Tab.POSTA) state.totalUnread else 0
+                            },
+                            onSelect = { tab = it },
+                            modifier = Modifier.fillMaxWidth()
+                                .navigationBarsPadding()
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                                .clip(RoundedCornerShape(28.dp))
+                                .border(
+                                    1.dp, MaterialTheme.colorScheme.outlineVariant,
+                                    RoundedCornerShape(28.dp),
+                                ),
+                        )
                     }
                 },
             ) { padding ->
                 Box(Modifier.fillMaxSize().padding(padding)) {
+                  SuiteScreenTransition(
+                    when {
+                        showAppearance -> 10
+                        openMessage != null -> 11
+                        else -> tab.ordinal
+                    }
+                  ) {
                     when {
                         showAppearance -> AppearanceScreen(
                             background = background,
@@ -190,6 +198,10 @@ fun PostaApp(onExit: () -> Unit) {
                             onAnimated = { animated = it; store.animated = it },
                             glassIntensity = glass,
                             onGlassIntensity = { glass = it; store.glassIntensity = it },
+                            motionEnabled = motionEnabled,
+                            onMotionEnabled = { motionEnabled = it },
+                            motionStyle = motionStyle,
+                            onMotionStyle = { motionStyle = it },
                             onBack = { showAppearance = false },
                             onMessage = ::message,
                         )
@@ -228,13 +240,16 @@ fun PostaApp(onExit: () -> Unit) {
                             onMessage = ::message,
                         )
                     }
+                  }
                 }
             }
             // Ingranaggio Aspetto suite: quadrato smerigliato, in basso a
             // destra, staccato dal bordo, nessuna zona morta sotto.
             if (openMessage == null && !showAppearance) {
                 Box(
-                    Modifier.fillMaxSize().padding(end = 18.dp, bottom = 104.dp),
+                    Modifier.fillMaxSize()
+                        .windowInsetsPadding(WindowInsets.navigationBars)
+                        .padding(end = 18.dp, bottom = 112.dp),
                     contentAlignment = Alignment.BottomEnd,
                 ) {
                     Box(
@@ -249,7 +264,7 @@ fun PostaApp(onExit: () -> Unit) {
                                 MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
                                 RoundedCornerShape(22.dp),
                             )
-                            .clickable { showAppearance = true },
+                            .suiteClickable(small = true) { showAppearance = true },
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -267,17 +282,18 @@ fun PostaApp(onExit: () -> Unit) {
                 title = { Text("Uscire da PostaLibera?", maxLines = 1, softWrap = false) },
                 text = { Text("Il controllo periodico delle notifiche continua in background.") },
                 confirmButton = {
-                    TextButton(onClick = { confirmExit = false; onExit() }) {
+                    SuiteTextButton(onClick = { confirmExit = false; onExit() }) {
                         Text("Esci", maxLines = 1, softWrap = false)
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { confirmExit = false }) {
+                    SuiteTextButton(onClick = { confirmExit = false }) {
                         Text("Resta", maxLines = 1, softWrap = false)
                     }
                 },
             )
         }
+      }
     }
 }
 
@@ -470,7 +486,7 @@ private fun AddressesScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("attivi" to "Attivi", "archiviati" to "Archiviati", "tutti" to "Tutti")
                     .forEach { (key, label) ->
-                        FilterChip(
+                        SuiteFilterChip(
                             selected = filter == key, onClick = { filter = key },
                             label = { Text(label, maxLines = 1, softWrap = false) },
                         )
@@ -506,7 +522,7 @@ private fun AddressesScreen(
                         Badge { Text(account.unreadCount.toString()) }
                         Spacer(Modifier.width(6.dp))
                     }
-                    IconButton(onClick = {
+                    SuiteIconButton(onClick = {
                         copyToClipboard(ctx, "Indirizzo PostaLibera", account.address)
                         onMessage("Indirizzo copiato")
                     }) { Icon(Icons.Filled.ContentCopy, contentDescription = "Copia indirizzo") }
@@ -642,7 +658,7 @@ fun CreateAccountDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            SuiteTextButton(
                 enabled = !busy,
                 onClick = {
                     busy = true; error = null
@@ -658,7 +674,7 @@ fun CreateAccountDialog(
             ) { Text("Crea indirizzo", maxLines = 1, softWrap = false) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !busy) {
+            SuiteTextButton(onClick = onDismiss, enabled = !busy) {
                 Text("Annulla", maxLines = 1, softWrap = false)
             }
         },
@@ -691,12 +707,12 @@ private fun EditAccountDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(label.trim(), notes.trim()) }) {
+            SuiteTextButton(onClick = { onSave(label.trim(), notes.trim()) }) {
                 Text("Salva", maxLines = 1, softWrap = false)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Annulla", maxLines = 1, softWrap = false) }
+            SuiteTextButton(onClick = onDismiss) { Text("Annulla", maxLines = 1, softWrap = false) }
         },
     )
 }
@@ -726,7 +742,7 @@ private fun DeleteAccountDialog(
         },
         confirmButton = {
             Column(horizontalAlignment = Alignment.End) {
-                TextButton(
+                SuiteTextButton(
                     enabled = !busy,
                     onClick = {
                         busy = true
@@ -744,7 +760,7 @@ private fun DeleteAccountDialog(
                         maxLines = 1, softWrap = false,
                     )
                 }
-                TextButton(
+                SuiteTextButton(
                     enabled = !busy,
                     onClick = {
                         state.deleteLocal(account)
@@ -754,7 +770,7 @@ private fun DeleteAccountDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !busy) {
+            SuiteTextButton(onClick = onDismiss, enabled = !busy) {
                 Text("Annulla", maxLines = 1, softWrap = false)
             }
         },

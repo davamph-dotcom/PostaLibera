@@ -53,13 +53,10 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -91,6 +88,7 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileOutputStream
 
+/** Riga lista volutamente senza pressione a molla: scroll e lettura fermi. */
 @Composable
 fun MessageRow(
     state: PostaUiState, message: MailMessageSummary, onClick: () -> Unit,
@@ -196,13 +194,13 @@ fun MailScreen(
                 Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                FilterChip(
+                SuiteFilterChip(
                     selected = filterAccountId == null,
                     onClick = { onFilterChange(null) },
                     label = { Text("Tutti gli indirizzi", maxLines = 1, softWrap = false) },
                 )
                 state.activeAccounts.forEach { account ->
-                    FilterChip(
+                    SuiteFilterChip(
                         selected = filterAccountId == account.id,
                         onClick = { onFilterChange(account.id) },
                         label = {
@@ -223,7 +221,7 @@ fun MailScreen(
                     enabled = !state.refreshing && state.activeAccounts.isNotEmpty(),
                     icon = Icons.Filled.Refresh,
                 )
-                FilterChip(
+                SuiteFilterChip(
                     selected = unreadOnly, onClick = { unreadOnly = !unreadOnly },
                     label = { Text("Solo non letti", maxLines = 1, softWrap = false) },
                 )
@@ -325,7 +323,7 @@ fun MessageDetailScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
+            SuiteIconButton(onClick = onBack) {
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Indietro",
                     tint = MaterialTheme.colorScheme.onSurface,
@@ -405,11 +403,11 @@ fun MessageDetailScreen(
         detail?.let { d ->
             if (d.text.isNotBlank() && d.html.isNotBlank()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
+                    SuiteFilterChip(
                         selected = !showHtml, onClick = { showHtml = false },
                         label = { Text("Testo", maxLines = 1, softWrap = false) },
                     )
-                    FilterChip(
+                    SuiteFilterChip(
                         selected = showHtml, onClick = { showHtml = true },
                         label = { Text("HTML sicuro", maxLines = 1, softWrap = false) },
                     )
@@ -520,11 +518,11 @@ fun MessageDetailScreen(
             title = { Text("Eliminare il messaggio?", maxLines = 1, softWrap = false) },
             text = { Text("Viene eliminato anche dal provider e non è recuperabile.") },
             confirmButton = {
-                TextButton(onClick = {
+                SuiteTextButton(onClick = {
                     confirmDelete = false
                     val acc = account
                     if (acc == null) {
-                        onMessage("Indirizzo non più presente."); return@TextButton
+                        onMessage("Indirizzo non più presente."); return@SuiteTextButton
                     }
                     scope.launch {
                         val r = withContext(Dispatchers.IO) {
@@ -549,7 +547,7 @@ fun MessageDetailScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) {
+                SuiteTextButton(onClick = { confirmDelete = false }) {
                     Text("Annulla", maxLines = 1, softWrap = false)
                 }
             },

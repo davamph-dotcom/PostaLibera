@@ -9,6 +9,7 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -292,9 +293,12 @@ fun SuiteUpdateCardFor(
     var progress by remember(targetPackage) { mutableStateOf<Float?>(null) }
     var downloaded by remember(targetPackage) { mutableStateOf<File?>(null) }
     var confirmMobile by remember(targetPackage) { mutableStateOf(false) }
+    val checkInteraction = remember { MutableInteractionSource() }
+    val downloadInteraction = remember { MutableInteractionSource() }
+    val installInteraction = remember { MutableInteractionSource() }
 
     Card(
-        Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp),
+        Modifier.fillMaxWidth().suiteExpand(), shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         ),
@@ -319,6 +323,8 @@ fun SuiteUpdateCardFor(
             progress?.let { LinearProgressIndicator(progress = { it }, Modifier.fillMaxWidth()) }
             if (downloaded == null) {
                 OutlinedButton(
+                    modifier = Modifier.suitePressScale(checkInteraction),
+                    interactionSource = checkInteraction,
                     enabled = !busy,
                     onClick = {
                         busy = true; confirmMobile = false
@@ -362,6 +368,8 @@ fun SuiteUpdateCardFor(
                 m.packageName == targetPackage && downloaded == null
             ) {
                 Button(
+                    modifier = Modifier.suitePressScale(downloadInteraction),
+                    interactionSource = downloadInteraction,
                     enabled = !busy,
                     onClick = {
                         if (!isWifi(ctx) && !confirmMobile) {
@@ -396,7 +404,11 @@ fun SuiteUpdateCardFor(
                 }
             }
             downloaded?.let { file ->
-                Button(onClick = { launchInstall(ctx, file, onMessage) }) {
+                Button(
+                    modifier = Modifier.suitePressScale(installInteraction),
+                    interactionSource = installInteraction,
+                    onClick = { launchInstall(ctx, file, onMessage) },
+                ) {
                     Text("Installa aggiornamento", maxLines = 1, softWrap = false)
                 }
             }

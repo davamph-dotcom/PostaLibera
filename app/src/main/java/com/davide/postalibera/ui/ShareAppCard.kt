@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,6 +50,9 @@ fun ShareAppCard(onMessage: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     var prepared by remember { mutableStateOf<ShareAppManager.Prepared?>(null) }
     var busy by remember { mutableStateOf(false) }
+    val shareInteraction = remember { MutableInteractionSource() }
+    val saveInteraction = remember { MutableInteractionSource() }
+    val copyInteraction = remember { MutableInteractionSource() }
 
     val writePermLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -65,7 +69,7 @@ fun ShareAppCard(onMessage: (String) -> Unit) {
     }
 
     Card(
-        Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp),
+        Modifier.fillMaxWidth().suiteExpand(), shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
@@ -89,6 +93,8 @@ fun ShareAppCard(onMessage: (String) -> Unit) {
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
+                        modifier = Modifier.suitePressScale(shareInteraction),
+                        interactionSource = shareInteraction,
                         enabled = !busy,
                         onClick = {
                             runCatching {
@@ -98,6 +104,8 @@ fun ShareAppCard(onMessage: (String) -> Unit) {
                         },
                     ) { Text("Condividi APK", maxLines = 1, softWrap = false) }
                     OutlinedButton(
+                        modifier = Modifier.suitePressScale(saveInteraction),
+                        interactionSource = saveInteraction,
                         enabled = !busy,
                         onClick = {
                             if (Build.VERSION.SDK_INT <= 28 &&
@@ -124,7 +132,10 @@ fun ShareAppCard(onMessage: (String) -> Unit) {
                         },
                     ) { Text("Salva in Download", maxLines = 1, softWrap = false) }
                 }
-                OutlinedButton(onClick = {
+                OutlinedButton(
+                    modifier = Modifier.suitePressScale(copyInteraction),
+                    interactionSource = copyInteraction,
+                    onClick = {
                     val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     cm.setPrimaryClip(ClipData.newPlainText("SHA-256 PostaLibera", item.packageSha256))
                     onMessage("SHA-256 copiato")

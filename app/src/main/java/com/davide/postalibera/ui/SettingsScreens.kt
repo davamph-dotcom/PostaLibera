@@ -8,7 +8,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,9 +38,7 @@ import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -125,7 +122,7 @@ fun SettingsScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(15L to "15 min", 30L to "30 min", 60L to "1 ora", 180L to "3 ore")
                         .forEach { (minutes, label) ->
-                            FilterChip(
+                            SuiteFilterChip(
                                 selected = interval == minutes,
                                 onClick = {
                                     interval = minutes
@@ -271,7 +268,7 @@ private fun InfoCard() {
     SuiteCard {
         CardTitle("Info, limiti e licenze")
         BodyText(
-            "• PostaLibera v1.0.0: aggregatore di caselle separate per newsletter e " +
+            "• PostaLibera v1.1.1: nuova icona suite; animazioni interfaccia SuiteMotion (Fluido predefinito, Morbido/Vivace in Aspetto; liste, email e codici mai animati). Aggregatore di caselle separate per newsletter e " +
                 "registrazioni, codice originale, senza pubblicità.\n" +
                 "• Provider v1 Mail.tm (mail.tm): indirizzi gratuiti su domini condivisi, " +
                 "sola ricezione, nessun invio. Alcuni servizi bloccano i domini " +
@@ -336,8 +333,13 @@ fun AppearanceScreen(
     palette: AppPalette, onPalette: (AppPalette) -> Unit,
     animated: Boolean, onAnimated: (Boolean) -> Unit,
     glassIntensity: Float, onGlassIntensity: (Float) -> Unit,
+    motionEnabled: Boolean = true,
+    onMotionEnabled: (Boolean) -> Unit = {},
+    motionStyle: MotionStyle = MotionStyle.DEFAULT,
+    onMotionStyle: (MotionStyle) -> Unit = {},
     onBack: () -> Unit, onMessage: (String) -> Unit,
 ) {
+    val ctxForMotion = LocalContext.current
     val insets = WindowInsets.systemBars.union(WindowInsets.displayCutout).asPaddingValues()
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(
@@ -350,7 +352,7 @@ fun AppearanceScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
+            SuiteIconButton(onClick = onBack) {
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Indietro",
                     tint = MaterialTheme.colorScheme.onSurface,
@@ -368,6 +370,31 @@ fun AppearanceScreen(
             }
         }
         SuiteCard {
+            Text("Animazioni interfaccia", style = MaterialTheme.typography.titleLarge)
+            ToggleRow(
+                "Movimento a molla SuiteMotion",
+                "Pressione, cambio sezione e card. Liste messaggi, contenuto " +
+                    "email e codici restano fermi; in pausa durante la rete.",
+                motionEnabled,
+            ) {
+                SuiteMotionPrefs.setEnabled(ctxForMotion, it)
+                onMotionEnabled(it)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MotionStyle.entries.forEach { style ->
+                    SuiteFilterChip(
+                        selected = motionStyle == style,
+                        onClick = {
+                            SuiteMotionPrefs.setStyle(ctxForMotion, style)
+                            onMotionStyle(style)
+                        },
+                        label = { Text(style.label, maxLines = 1, softWrap = false) },
+                    )
+                }
+            }
+            MutedText(motionStyle.desc)
+        }
+        SuiteCard {
             CardTitle("Sfondo")
             BackgroundStyle.entries.forEach { style ->
                 val selected = background == style
@@ -379,7 +406,7 @@ fun AppearanceScreen(
                             else MaterialTheme.colorScheme.outlineVariant,
                             RoundedCornerShape(20.dp),
                         )
-                        .clickable { onBackground(style) }
+                        .suiteClickable { onBackground(style) }
                         .padding(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -409,7 +436,7 @@ fun AppearanceScreen(
             CardTitle("Tema")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ThemeMode.entries.forEach { mode ->
-                    FilterChip(
+                    SuiteFilterChip(
                         selected = themeMode == mode, onClick = { onThemeMode(mode) },
                         label = { Text(mode.label, maxLines = 1, softWrap = false) },
                     )
@@ -419,7 +446,7 @@ fun AppearanceScreen(
             AppPalette.entries.forEach { p ->
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                        .clickable { onPalette(p) }.padding(8.dp),
+                        .suiteClickable { onPalette(p) }.padding(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(

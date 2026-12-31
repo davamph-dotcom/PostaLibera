@@ -3,6 +3,7 @@ package com.davide.postalibera.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -31,7 +33,7 @@ import java.util.Locale
 @Composable
 fun SuiteCard(content: @Composable () -> Unit) {
     Card(
-        Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp),
+        Modifier.fillMaxWidth().suiteExpand(), shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         ),
@@ -76,7 +78,13 @@ fun SuiteButton(
     modifier: Modifier = Modifier, enabled: Boolean = true,
     icon: ImageVector? = null,
 ) {
-    Button(onClick = onClick, modifier = modifier, enabled = enabled) {
+    val interactionSource = remember { MutableInteractionSource() }
+    Button(
+        onClick = onClick,
+        modifier = modifier.suitePressScale(interactionSource),
+        enabled = enabled,
+        interactionSource = interactionSource,
+    ) {
         if (icon != null) {
             Icon(icon, contentDescription = null)
             Spacer(Modifier.width(8.dp))
@@ -91,7 +99,13 @@ fun SuiteOutlinedButton(
     modifier: Modifier = Modifier, enabled: Boolean = true,
     icon: ImageVector? = null,
 ) {
-    OutlinedButton(onClick = onClick, modifier = modifier, enabled = enabled) {
+    val interactionSource = remember { MutableInteractionSource() }
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier.suitePressScale(interactionSource),
+        enabled = enabled,
+        interactionSource = interactionSource,
+    ) {
         if (icon != null) {
             Icon(icon, contentDescription = null)
             Spacer(Modifier.width(8.dp))

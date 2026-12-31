@@ -1,19 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Busta aperta con scudo: disegno originale PostaLibera -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp"
-    android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFFFFF"
-        android:pathData="M24,34 h60 a5,5 0 0 1 5,5 v34 a5,5 0 0 1 -5,5 h-60 a5,5 0 0 1 -5,-5 v-34 a5,5 0 0 1 5,-5 z"/>
-    <path android:fillColor="#BFE8DD"
-        android:pathData="M19,40 L54,64 L89,40 L89,73 a5,5 0 0 1 -5,5 h-60 a5,5 0 0 1 -5,-5 z"/>
-    <path android:strokeColor="#0B6E5D" android:strokeWidth="4"
-        android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:pathData="M21,38 L54,62 L87,38"/>
-    <!-- scudo privacy -->
-    <path android:fillColor="#0B6E5D"
-        android:pathData="M74,58 l11,4 v8 c0,8 -5,13 -11,16 c-6,-3 -11,-8 -11,-16 v-8 z"/>
-    <path android:strokeColor="#FFFFFF" android:strokeWidth="3.5"
-        android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:pathData="M68,71 l4,4 l7,-8"/>
-</vector>
+<!-- Primo piano adaptive icon: artwork suite approvato da Davide
+     (busta luminosa su navy glossy), a tutto campo nel layer 108dp
+     come All the Way Transfer. La maschera del launcher ritaglia
+     solo il fondo esterno: simbolo dentro la safe-zone (verificato
+     con anteprima maschere tonda/squircle/quadrata). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <bitmap
+            android:gravity="fill"
+            android:src="@drawable/ic_launcher_artwork" />
+    </item>
+</layer-list>
