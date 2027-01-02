@@ -13,6 +13,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,7 +25,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
@@ -41,13 +42,13 @@ import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Mail
 import androidx.compose.material.icons.filled.MarkEmailUnread
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.Password
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -106,7 +107,7 @@ fun PostaApp(onExit: () -> Unit) {
     var motionEnabled by remember { mutableStateOf(SuiteMotionPrefs.isEnabled(ctx)) }
     var motionStyle by remember { mutableStateOf(SuiteMotionPrefs.style(ctx)) }
 
-    var tab by remember { mutableStateOf(Tab.HOME) }
+    var tab by remember { mutableStateOf(postaPrimaryTab()) }
     var showAppearance by remember { mutableStateOf(false) }
     // Pannello rapido (v1.1.3): pressione lunga sull'ingranaggio,
     // overlay sopra la sezione corrente, hint una tantum.
@@ -133,7 +134,7 @@ fun PostaApp(onExit: () -> Unit) {
     LaunchedEffect(openRequest) {
         val req = openRequest ?: return@LaunchedEffect
         if (req.first == "posta") {
-            tab = Tab.POSTA
+            tab = Tab.MESSAGGI
             mailFilterAccountId = req.second
             openMessage = null
             showAppearance = false
@@ -147,7 +148,7 @@ fun PostaApp(onExit: () -> Unit) {
             showQuickPanel -> showQuickPanel = false
             openMessage != null -> openMessage = null
             showAppearance -> showAppearance = false
-            tab != Tab.HOME -> tab = Tab.HOME
+            tab != postaPrimaryTab() -> tab = postaPrimaryTab()
             else -> confirmExit = true
         }
     }
@@ -170,46 +171,14 @@ fun PostaApp(onExit: () -> Unit) {
             Scaffold(
                 containerColor = Color.Transparent,
                 snackbarHost = { SnackbarHost(snackbar) },
-                bottomBar = {
-                    if (openMessage == null && !showAppearance) {
-                        SuiteTabBar(
-                            items = Tab.entries,
-                            selected = tab,
-                            label = { it.label },
-                            icon = { t ->
-                                when (t) {
-                                    Tab.HOME -> Icons.Filled.Home
-                                    Tab.INDIRIZZI -> Icons.Filled.AlternateEmail
-                                    Tab.POSTA -> Icons.Filled.Mail
-                                    Tab.IMPOSTAZIONI -> Icons.Filled.Settings
-                                }
-                            },
-                            badge = { t ->
-                                if (t == Tab.POSTA) state.totalUnread else 0
-                            },
-                            onSelect = { tab = it },
-                            modifier = Modifier.fillMaxWidth()
-                                .navigationBarsPadding()
-                                .padding(horizontal = 12.dp, vertical = 8.dp)
-                                .clip(RoundedCornerShape(28.dp))
-                                .border(
-                                    1.dp, MaterialTheme.colorScheme.outlineVariant,
-                                    RoundedCornerShape(28.dp),
-                                ),
-                        )
-                    }
-                },
             ) { padding ->
                 Box(Modifier.fillMaxSize().padding(padding)) {
-                  SuiteScreenTransition(
-                    when {
-                        showAppearance -> 10
-                        openMessage != null -> 11
-                        else -> tab.ordinal
-                    }
-                  ) {
-                    when {
-                        showAppearance -> AppearanceScreen(
+                  // Aspetto/dettaglio a tutto schermo con transizione;
+                  // nelle sezioni la testa resta fissa e si muove solo
+                  // il contenuto sotto (v1.2.0, piano UI suite).
+                  when {
+                    showAppearance -> SuiteScreenTransition(10) {
+                        AppearanceScreen(
                             background = background,
                             onBackground = { background = it; store.background = it },
                             themeMode = themeMode,
@@ -227,51 +196,190 @@ fun PostaApp(onExit: () -> Unit) {
                             onBack = { showAppearance = false },
                             onMessage = ::message,
                         )
-                        openMessage != null -> MessageDetailScreen(
+                    }
+                    openMessage != null -> SuiteScreenTransition(11) {
+                        MessageDetailScreen(
                             state = state,
                             summary = openMessage!!,
                             onBack = { openMessage = null },
                             onMessage = ::message,
                         )
-                        tab == Tab.HOME -> HomeScreen(
-                            state = state,
-                            onOpenAddresses = { tab = Tab.INDIRIZZI },
-                            onOpenMail = { accountId ->
-                                mailFilterAccountId = accountId; tab = Tab.POSTA
-                            },
-                            onOpenMessage = { openMessage = it },
-                            onMessage = ::message,
-                        )
-                        tab == Tab.INDIRIZZI -> AddressesScreen(
-                            state = state,
-                            onOpenMail = { accountId ->
-                                mailFilterAccountId = accountId; tab = Tab.POSTA
-                            },
-                            onMessage = ::message,
-                        )
-                        tab == Tab.POSTA -> MailScreen(
-                            state = state,
-                            filterAccountId = mailFilterAccountId,
-                            onFilterChange = { mailFilterAccountId = it },
-                            onOpenMessage = { openMessage = it },
-                            onMessage = ::message,
-                        )
-                        else -> SettingsScreen(
-                            state = state,
-                            onOpenAppearance = { showAppearance = true },
-                            onMessage = ::message,
-                        )
+                    }
+                    else -> {
+                        val insets = WindowInsets.systemBars
+                            .union(WindowInsets.displayCutout)
+                            .asPaddingValues()
+                        Column(
+                            Modifier.fillMaxSize().padding(
+                                top = insets.calculateTopPadding(),
+                                bottom = insets.calculateBottomPadding(),
+                            )
+                        ) {
+                            // Testa fissa v1.2.0: titolo, stato
+                            // importante sempre visibile e menu
+                            // "Cosa vuoi fare?"; sotto, una sezione
+                            // alla volta. Barra inferiore rimossa:
+                            // ingranaggio Aspetto flottante in basso
+                            // a destra, sopra la navbar di sistema.
+                            Column(
+                                Modifier.fillMaxWidth().padding(
+                                    start = 16.dp, end = 16.dp, top = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Column {
+                                    Text("PostaLibera",
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1, softWrap = false)
+                                    Text("Caselle separate per la tua privacy",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme
+                                            .onSurfaceVariant,
+                                        maxLines = 1, softWrap = false)
+                                }
+                                SuiteCard {
+                                    Text(
+                                        postaHeaderStatus(
+                                            activeCount = state.activeAccounts.size,
+                                            archivedCount = state.accounts
+                                                .count { it.archived },
+                                            unreadCount = state.totalUnread,
+                                            messageCount = state.allMessages.size,
+                                            refreshing = state.refreshing,
+                                            lastCheckedLabel = state.accounts
+                                                .maxOfOrNull { it.lastCheckedAt }
+                                                ?.takeIf { it > 0 }
+                                                ?.let { formatDayTime(it) },
+                                            providerLabel =
+                                                Providers.mailTm.displayName,
+                                            notificationsOn =
+                                                store.notificationsGlobal,
+                                            intervalLabel = when (
+                                                store.checkIntervalMinutes) {
+                                                15L -> "15 min"
+                                                30L -> "30 min"
+                                                60L -> "1 ora"
+                                                180L -> "3 ore"
+                                                else -> "${store.checkIntervalMinutes} min"
+                                            },
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    state.lastError?.let { WarningText(it) }
+                                }
+                                // "Cosa vuoi fare?": chip interi in
+                                // FlowRow, una sezione alla volta
+                                // sotto; a carattere grande i chip
+                                // vanno a capo interi, etichette mai
+                                // spezzate. Non letti nel chip Messaggi.
+                                SuiteCard {
+                                    Text("Cosa vuoi fare?",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1, softWrap = false)
+                                    @OptIn(ExperimentalLayoutApi::class)
+                                    FlowRow(
+                                        horizontalArrangement =
+                                            Arrangement.spacedBy(8.dp),
+                                        verticalArrangement =
+                                            Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Tab.entries.forEach { t ->
+                                            SuiteFilterChip(
+                                                selected = tab == t,
+                                                onClick = {
+                                                    if (tab != t) {
+                                                        tab = t
+                                                        AppState.addLog(
+                                                            "Sezione: ${t.label}")
+                                                    }
+                                                },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        when (t) {
+                                                            Tab.CASELLE ->
+                                                                Icons.Filled.AlternateEmail
+                                                            Tab.MESSAGGI ->
+                                                                Icons.Filled.Mail
+                                                            Tab.CODICI ->
+                                                                Icons.Filled.Password
+                                                            Tab.IMPOSTAZIONI ->
+                                                                Icons.Filled.Settings
+                                                        },
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(18.dp),
+                                                    )
+                                                },
+                                                label = {
+                                                    Text(
+                                                        if (t == Tab.MESSAGGI &&
+                                                            state.totalUnread > 0)
+                                                            "${t.label} (${state.totalUnread})"
+                                                        else t.label,
+                                                        maxLines = 1, softWrap = false,
+                                                    )
+                                                },
+                                            )
+                                        }
+                                    }
+                                    Text(postaSectionHint(tab),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme
+                                            .onSurfaceVariant)
+                                }
+                            }
+                            // Una sezione alla volta sotto la testa
+                            // fissa; transizione solo qui al cambio
+                            // sezione, liste/codici mai animati.
+                            SuiteScreenTransition(
+                                tab.ordinal, Modifier.weight(1f)) {
+                                when (tab) {
+                                    Tab.CASELLE -> CaselleScreen(
+                                        state = state,
+                                        onOpenMail = { accountId ->
+                                            mailFilterAccountId = accountId
+                                            tab = Tab.MESSAGGI
+                                        },
+                                        onOpenMessage = { openMessage = it },
+                                        onMessage = ::message,
+                                    )
+                                    Tab.MESSAGGI -> MailScreen(
+                                        state = state,
+                                        filterAccountId = mailFilterAccountId,
+                                        onFilterChange = {
+                                            mailFilterAccountId = it
+                                        },
+                                        onOpenMessage = { openMessage = it },
+                                        onMessage = ::message,
+                                    )
+                                    Tab.CODICI -> CodiciScreen(
+                                        state = state,
+                                        onOpenMessage = { openMessage = it },
+                                        onMessage = ::message,
+                                    )
+                                    Tab.IMPOSTAZIONI -> SettingsScreen(
+                                        state = state,
+                                        onOpenAppearance = {
+                                            showAppearance = true
+                                        },
+                                        onMessage = ::message,
+                                    )
+                                }
+                            }
+                        }
                     }
                   }
                 }
             }
             // Ingranaggio Aspetto suite: quadrato smerigliato, in basso a
-            // destra, staccato dal bordo, nessuna zona morta sotto.
+            // destra, sollevato sopra la navbar di sistema (insets),
+            // nessuna zona morta sotto; pressione lunga = pannello rapido.
             if (openMessage == null && !showAppearance) {
                 Box(
                     Modifier.fillMaxSize()
                         .windowInsetsPadding(WindowInsets.navigationBars)
-                        .padding(end = 18.dp, bottom = 112.dp),
+                        .padding(end = 18.dp, bottom = 18.dp),
                     contentAlignment = Alignment.BottomEnd,
                 ) {
                     Column(horizontalAlignment = Alignment.End) {
@@ -382,25 +490,16 @@ fun PostaApp(onExit: () -> Unit) {
     }
 }
 
+/**
+ * Sezione Caselle (prima schermata): azioni principali e indirizzi
+ * della vecchia Home/Indirizzi in un'unica sezione, poi ultimi
+ * messaggi, provider e "Come funziona". Ricerca e filtro vivono
+ * nello stato: restano cambiando sezione.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun ScreenHeader(title: String, subtitle: String) {
-    Column {
-        Text(
-            title, style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
-        )
-        Text(subtitle, style = MaterialTheme.typography.bodySmall, maxLines = 1, softWrap = false)
-    }
-}
-
-fun screenPadding(): PaddingValues = PaddingValues(
-    start = 16.dp, end = 16.dp, top = 12.dp, bottom = 120.dp,
-)
-
-@Composable
-private fun HomeScreen(
+private fun CaselleScreen(
     state: PostaUiState,
-    onOpenAddresses: () -> Unit,
     onOpenMail: (String?) -> Unit,
     onOpenMessage: (MailMessageSummary) -> Unit,
     onMessage: (String) -> Unit,
@@ -408,131 +507,10 @@ private fun HomeScreen(
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var showCreate by remember { mutableStateOf(false) }
-    val insets = WindowInsets.systemBars.union(WindowInsets.displayCutout).asPaddingValues()
-
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = 16.dp, end = 16.dp,
-            top = insets.calculateTopPadding() + 12.dp, bottom = 120.dp,
-        ),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item { ScreenHeader("PostaLibera", "Caselle separate per la tua privacy") }
-        item {
-            SuiteCard {
-                CardTitle("Le tue caselle")
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    StatBox("${state.activeAccounts.size}", "indirizzi attivi")
-                    StatBox("${state.totalUnread}", "non letti")
-                    StatBox(
-                        "${state.accounts.count { it.archived }}", "archiviati",
-                    )
-                }
-                if (state.accounts.isEmpty()) {
-                    BodyText(
-                        "Crea il primo indirizzo temporaneo e usalo per newsletter e " +
-                            "registrazioni: la posta arriva qui, la tua casella vera resta pulita."
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SuiteButton("Nuovo indirizzo", { showCreate = true }, icon = Icons.Filled.Add)
-                    SuiteOutlinedButton(
-                        if (state.refreshing) "Controllo…" else "Controlla posta",
-                        {
-                            scope.launch { onMessage(state.refresh()) }
-                        },
-                        enabled = !state.refreshing && state.activeAccounts.isNotEmpty(),
-                        icon = Icons.Filled.Refresh,
-                    )
-                }
-                if (state.refreshing) CircularProgressIndicator()
-                state.lastError?.let { WarningText(it) }
-            }
-        }
-        if (state.allMessages.isNotEmpty()) {
-            item { CardTitle("Ultimi messaggi") }
-            items(state.allMessages.take(5), key = { it.accountId + it.id }) { m ->
-                MessageRow(
-                    state = state, message = m,
-                    onClick = { onOpenMessage(m) },
-                )
-            }
-            item {
-                SuiteOutlinedButton("Apri tutta la posta", { onOpenMail(null) }, icon = Icons.Filled.Inbox)
-            }
-        }
-        item {
-            SuiteCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Shield, contentDescription = null)
-                    Spacer(Modifier.width(10.dp))
-                    CardTitle("Provider: ${Providers.mailTm.displayName}")
-                }
-                BodyText(Providers.mailTm.description)
-                MutedText(
-                    "Sola ricezione, domini condivisi: alcuni servizi possono bloccarli. " +
-                        "Non usarli per account importanti o recupero password critico."
-                )
-                SuiteOutlinedButton(
-                    "Visita mail.tm",
-                    {
-                        runCatching {
-                            ctx.startActivity(
-                                Intent(Intent.ACTION_VIEW, Uri.parse("https://mail.tm"))
-                            )
-                        }
-                    },
-                    icon = Icons.Filled.OpenInNew,
-                )
-            }
-        }
-        item {
-            SuiteCard {
-                CardTitle("Come funziona")
-                BodyText("1. Crea un indirizzo per ogni servizio e dagli un'etichetta.")
-                BodyText("2. Registrati con quell'indirizzo: conferma e codici arrivano in Posta.")
-                BodyText("3. Se arriva spam, archivia o elimina l'indirizzo: la tua email vera non è mai stata esposta.")
-                SuiteOutlinedButton("Gestisci indirizzi", onOpenAddresses, icon = Icons.Filled.AlternateEmail)
-            }
-        }
-    }
-    if (showCreate) {
-        CreateAccountDialog(
-            state = state,
-            onDismiss = { showCreate = false },
-            onCreated = { account ->
-                showCreate = false
-                copyToClipboard(ctx, "Indirizzo PostaLibera", account.address)
-                onMessage("Creato e copiato: ${account.address}")
-            },
-            onMessage = onMessage,
-        )
-    }
-}
-
-@Composable
-private fun StatBox(value: String, label: String) {
-    Column {
-        Text(value, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        MutedText(label)
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun AddressesScreen(
-    state: PostaUiState,
-    onOpenMail: (String?) -> Unit,
-    onMessage: (String) -> Unit,
-) {
-    val ctx = LocalContext.current
-    var showCreate by remember { mutableStateOf(false) }
-    var search by remember { mutableStateOf("") }
-    var filter by remember { mutableStateOf("attivi") }
     var editing by remember { mutableStateOf<MailAccount?>(null) }
     var deleting by remember { mutableStateOf<MailAccount?>(null) }
-    val insets = WindowInsets.systemBars.union(WindowInsets.displayCutout).asPaddingValues()
+    val search = state.caselleSearch
+    val filter = state.caselleFilter
 
     val shown = state.accounts.filter { a ->
         (when (filter) {
@@ -547,32 +525,67 @@ private fun AddressesScreen(
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
-            start = 16.dp, end = 16.dp,
-            top = insets.calculateTopPadding() + 12.dp, bottom = 120.dp,
+            start = 16.dp, end = 16.dp, top = 12.dp, bottom = 110.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { ScreenHeader("Indirizzi", "Una casella separata per ogni servizio") }
         item {
-            SuiteButton(
-                "Nuovo indirizzo", { showCreate = true },
-                Modifier.fillMaxWidth(), icon = Icons.Filled.Add,
-            )
+            SuiteCard {
+                CardTitle("Le tue caselle")
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    StatBox("${state.activeAccounts.size}", "indirizzi attivi")
+                    StatBox("${state.totalUnread}", "non letti")
+                    StatBox(
+                        "${state.accounts.count { it.archived }}", "archiviati",
+                    )
+                }
+                if (state.accounts.isEmpty()) {
+                    BodyText(
+                        "Crea il primo indirizzo temporaneo e usalo per newsletter e " +
+                            "registrazioni: la posta arriva qui, la tua casella vera resta pulita."
+                    )
+                }
+                // Bottoni interi in FlowRow: a font grande vanno a
+                // capo interi, etichette mai spezzate a metà parola.
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SuiteButton("Nuovo indirizzo", { showCreate = true }, icon = Icons.Filled.Add)
+                    SuiteOutlinedButton(
+                        if (state.refreshing) "Controllo…" else "Controlla posta",
+                        {
+                            scope.launch { onMessage(state.refresh()) }
+                        },
+                        enabled = !state.refreshing && state.activeAccounts.isNotEmpty(),
+                        icon = Icons.Filled.Refresh,
+                    )
+                }
+                if (state.refreshing) CircularProgressIndicator()
+                state.lastError?.let { WarningText(it) }
+            }
         }
         item {
             OutlinedTextField(
-                value = search, onValueChange = { search = it },
+                value = search, onValueChange = { state.caselleSearch = it },
                 label = { Text("Cerca etichetta, indirizzo o note") },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 singleLine = true, modifier = Modifier.fillMaxWidth(),
             )
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 listOf("attivi" to "Attivi", "archiviati" to "Archiviati", "tutti" to "Tutti")
                     .forEach { (key, label) ->
                         SuiteFilterChip(
-                            selected = filter == key, onClick = { filter = key },
+                            selected = filter == key,
+                            onClick = { state.caselleFilter = key },
                             label = { Text(label, maxLines = 1, softWrap = false) },
                         )
                     }
@@ -583,7 +596,7 @@ private fun AddressesScreen(
                 SuiteCard {
                     BodyText(
                         if (state.accounts.isEmpty())
-                            "Nessun indirizzo ancora: creane uno con il pulsante qui sopra."
+                            "Nessun indirizzo ancora: creane uno con Nuovo indirizzo qui sopra."
                         else "Nessun indirizzo con questo filtro/ricerca."
                     )
                 }
@@ -620,9 +633,12 @@ private fun AddressesScreen(
                 if (account.lastCheckedAt > 0) {
                     MutedText("Ultimo controllo: ${formatDayTime(account.lastCheckedAt)}")
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     if (!account.archived) {
-                        SuiteButton("Posta", { onOpenMail(account.id) }, icon = Icons.Filled.Mail)
+                        SuiteButton("Messaggi", { onOpenMail(account.id) }, icon = Icons.Filled.Mail)
                     }
                     SuiteOutlinedButton("Modifica", { editing = account }, icon = Icons.Filled.Edit)
                 }
@@ -635,7 +651,10 @@ private fun AddressesScreen(
                         state.updateAccount(account.copy(notificationsEnabled = on))
                     },
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     SuiteOutlinedButton(
                         if (account.archived) "Ripristina" else "Archivia",
                         {
@@ -653,8 +672,52 @@ private fun AddressesScreen(
                 }
             }
         }
+        if (state.allMessages.isNotEmpty()) {
+            item { CardTitle("Ultimi messaggi") }
+            items(state.allMessages.take(5), key = { it.accountId + it.id }) { m ->
+                MessageRow(
+                    state = state, message = m,
+                    onClick = { onOpenMessage(m) },
+                )
+            }
+            item {
+                SuiteOutlinedButton("Apri tutti i messaggi", { onOpenMail(null) }, icon = Icons.Filled.Inbox)
+            }
+        }
+        item {
+            SuiteCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Shield, contentDescription = null)
+                    Spacer(Modifier.width(10.dp))
+                    CardTitle("Provider: ${Providers.mailTm.displayName}")
+                }
+                BodyText(Providers.mailTm.description)
+                MutedText(
+                    "Sola ricezione, domini condivisi: alcuni servizi possono bloccarli. " +
+                        "Non usarli per account importanti o recupero password critico."
+                )
+                SuiteOutlinedButton(
+                    "Visita mail.tm",
+                    {
+                        runCatching {
+                            ctx.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse("https://mail.tm"))
+                            )
+                        }
+                    },
+                    icon = Icons.Filled.OpenInNew,
+                )
+            }
+        }
+        item {
+            SuiteCard {
+                CardTitle("Come funziona")
+                BodyText("1. Crea un indirizzo per ogni servizio e dagli un'etichetta.")
+                BodyText("2. Registrati con quell'indirizzo: conferma e codici arrivano in Messaggi e Codici.")
+                BodyText("3. Se arriva spam, archivia o elimina l'indirizzo: la tua email vera non è mai stata esposta.")
+            }
+        }
     }
-
     if (showCreate) {
         CreateAccountDialog(
             state = state,
@@ -684,6 +747,14 @@ private fun AddressesScreen(
             onDismiss = { deleting = null },
             onDone = { msg -> deleting = null; onMessage(msg) },
         )
+    }
+}
+
+@Composable
+private fun StatBox(value: String, label: String) {
+    Column {
+        Text(value, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        MutedText(label)
     }
 }
 

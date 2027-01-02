@@ -11,6 +11,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -67,7 +69,12 @@ import com.davide.postalibera.ui.theme.BackgroundStyle
 import com.davide.postalibera.ui.theme.ThemeMode
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Sezione Impostazioni: notifiche, provider, sicurezza, Le tue
+ * app, Aggiornamenti, Condividi app, Info e log copiabile, come
+ * prima. Testa fissa con stato sopra, qui solo contenuto.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     state: PostaUiState,
@@ -81,8 +88,6 @@ fun SettingsScreen(
     var interval by remember { mutableStateOf(store.checkIntervalMinutes) }
     var showContent by remember { mutableStateOf(store.showNotificationContent) }
     var permissionGranted by remember { mutableStateOf(Notifications.canPost(ctx)) }
-    val insets = WindowInsets.systemBars.union(WindowInsets.displayCutout).asPaddingValues()
-
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
@@ -96,12 +101,10 @@ fun SettingsScreen(
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
-            start = 16.dp, end = 16.dp,
-            top = insets.calculateTopPadding() + 12.dp, bottom = 120.dp,
+            start = 16.dp, end = 16.dp, top = 12.dp, bottom = 110.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { ScreenHeader("Impostazioni", "Notifiche, provider, sicurezza") }
         item {
             SuiteCard {
                 CardTitle("Notifiche")
@@ -119,7 +122,10 @@ fun SettingsScreen(
                     }
                 }
                 Text("Ogni quanto controllare", style = MaterialTheme.typography.titleMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     listOf(15L to "15 min", 30L to "30 min", 60L to "1 ora", 180L to "3 ore")
                         .forEach { (minutes, label) ->
                             SuiteFilterChip(
@@ -158,7 +164,7 @@ fun SettingsScreen(
                 )
                 MutedText(
                     "Le notifiche si attivano/disattivano anche per singolo indirizzo " +
-                        "nella scheda Indirizzi. Gli indirizzi archiviati non vengono controllati."
+                        "nella sezione Caselle. Gli indirizzi archiviati non vengono controllati."
                 )
             }
         }
@@ -268,7 +274,7 @@ private fun InfoCard() {
     SuiteCard {
         CardTitle("Info, limiti e licenze")
         BodyText(
-            "• PostaLibera v1.1.3: pannello rapido con pressione lunga sull'ingranaggio (tema, animazioni e sfondo al volo restando nella sezione; caselle, messaggi e codici intatti); v1.1.2 corretta la prima schermata spostata a destra all'apertura; nuova icona suite; animazioni interfaccia SuiteMotion (Fluido predefinito, Morbido/Vivace in Aspetto; liste, email e codici mai animati). Aggregatore di caselle separate per newsletter e " +
+            "• PostaLibera v1.2.0: interfaccia riorganizzata (piano UI suite): stato sempre visibile in testa e menu \"Cosa vuoi fare?\" con una sezione alla volta (Caselle prima schermata, Messaggi, Codici, Impostazioni); ingranaggio Aspetto flottante sopra la barra di sistema, etichette intere, ricerche/filtri/testo codici in memoria cambiando sezione. Nessuna funzione rimossa. v1.1.3: pannello rapido con pressione lunga sull'ingranaggio (tema, animazioni e sfondo al volo restando nella sezione; caselle, messaggi e codici intatti); v1.1.2 corretta la prima schermata spostata a destra all'apertura; nuova icona suite; animazioni interfaccia SuiteMotion (Fluido predefinito, Morbido/Vivace in Aspetto; liste, email e codici mai animati). Aggregatore di caselle separate per newsletter e " +
                 "registrazioni, codice originale, senza pubblicità.\n" +
                 "• Provider v1 Mail.tm (mail.tm): indirizzi gratuiti su domini condivisi, " +
                 "sola ricezione, nessun invio. Alcuni servizi bloccano i domini " +
@@ -286,6 +292,7 @@ private fun InfoCard() {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LogCard(onMessage: (String) -> Unit) {
     val ctx = LocalContext.current
@@ -316,7 +323,10 @@ private fun LogCard(onMessage: (String) -> Unit) {
                 fontFamily = FontFamily.Monospace, fontSize = 11.sp,
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             SuiteOutlinedButton("Aggiorna", { logText = AppState.logText() })
             SuiteOutlinedButton("Svuota log", {
                 AppState.clearLog(); logText = AppState.logText()
@@ -325,7 +335,7 @@ private fun LogCard(onMessage: (String) -> Unit) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AppearanceScreen(
     background: BackgroundStyle, onBackground: (BackgroundStyle) -> Unit,
@@ -380,7 +390,10 @@ fun AppearanceScreen(
                 SuiteMotionPrefs.setEnabled(ctxForMotion, it)
                 onMotionEnabled(it)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 MotionStyle.entries.forEach { style ->
                     SuiteFilterChip(
                         selected = motionStyle == style,
@@ -434,7 +447,10 @@ fun AppearanceScreen(
         }
         SuiteCard {
             CardTitle("Tema")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 ThemeMode.entries.forEach { mode ->
                     SuiteFilterChip(
                         selected = themeMode == mode, onClick = { onThemeMode(mode) },

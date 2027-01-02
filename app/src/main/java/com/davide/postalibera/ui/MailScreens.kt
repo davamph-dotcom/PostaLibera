@@ -15,6 +15,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -44,6 +46,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.MarkEmailRead
 import androidx.compose.material.icons.filled.MarkEmailUnread
+import androidx.compose.material.icons.filled.Password
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
@@ -151,7 +154,13 @@ fun MessageRow(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Sezione Messaggi: posta unificata o per singolo indirizzo.
+ * Ricerca e "Solo non letti" vivono nello stato (in memoria
+ * cambiando sezione); testa fissa con stato sopra, qui solo
+ * contenuto. Chip e bottoni interi in FlowRow.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun MailScreen(
     state: PostaUiState,
@@ -161,9 +170,8 @@ fun MailScreen(
     onMessage: (String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    var search by remember { mutableStateOf("") }
-    var unreadOnly by remember { mutableStateOf(false) }
-    val insets = WindowInsets.systemBars.union(WindowInsets.displayCutout).asPaddingValues()
+    val search = state.messaggiSearch
+    val unreadOnly = state.messaggiUnreadOnly
 
     LaunchedEffect(filterAccountId) {
         // primo ingresso con filtro da notifica/indirizzi: aggiorna quel conto
@@ -183,16 +191,14 @@ fun MailScreen(
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
-            start = 16.dp, end = 16.dp,
-            top = insets.calculateTopPadding() + 12.dp, bottom = 120.dp,
+            start = 16.dp, end = 16.dp, top = 12.dp, bottom = 110.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { ScreenHeader("Posta", "Unificata o per singolo indirizzo") }
         item {
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()),
+            FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 SuiteFilterChip(
                     selected = filterAccountId == null,
@@ -214,7 +220,10 @@ fun MailScreen(
             }
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 SuiteButton(
                     if (state.refreshing) "Aggiorno…" else "Aggiorna",
                     { scope.launch { onMessage(state.refresh(filterAccountId)) } },
@@ -222,7 +231,8 @@ fun MailScreen(
                     icon = Icons.Filled.Refresh,
                 )
                 SuiteFilterChip(
-                    selected = unreadOnly, onClick = { unreadOnly = !unreadOnly },
+                    selected = unreadOnly,
+                    onClick = { state.messaggiUnreadOnly = !unreadOnly },
                     label = { Text("Solo non letti", maxLines = 1, softWrap = false) },
                 )
             }
@@ -233,7 +243,7 @@ fun MailScreen(
         }
         item {
             OutlinedTextField(
-                value = search, onValueChange = { search = it },
+                value = search, onValueChange = { state.messaggiSearch = it },
                 label = { Text("Cerca oggetto, mittente o testo") },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 singleLine = true, modifier = Modifier.fillMaxWidth(),
@@ -242,7 +252,7 @@ fun MailScreen(
         if (state.accounts.isEmpty()) {
             item {
                 SuiteCard {
-                    BodyText("Prima crea un indirizzo nella scheda Indirizzi: la posta ricevuta apparirà qui.")
+                    BodyText("Prima crea un indirizzo nella sezione Caselle: la posta ricevuta apparirà qui.")
                 }
             }
         } else if (shown.isEmpty()) {
@@ -261,7 +271,171 @@ fun MailScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Sezione Codici (v1.2.0): codici trovati in oggetto e anteprima
+ * dei messaggi già in cache, pronti da copiare, con il messaggio
+ * di origine da aprire per l'estrazione dal corpo completo (che
+ * resta nel dettaglio, come prima). In più estrazione locale da
+ * testo incollato: il testo vive nello stato, resta cambiando
+ * sezione e non lascia il telefono.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun CodiciScreen(
+    state: PostaUiState,
+    onOpenMessage: (MailMessageSummary) -> Unit,
+    onMessage: (String) -> Unit,
+) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val hits = remember(state.allMessages) {
+        postaCodesFromMessages(state.allMessages)
+    }
+    val pastedCodes = remember(state.codiciPasteText) {
+        CodeExtractor.extract(state.codiciPasteText)
+    }
+
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = 16.dp, end = 16.dp, top = 12.dp, bottom = 110.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            SuiteCard {
+                CardTitle("Codici dai messaggi")
+                BodyText(
+                    "Cercati in oggetto e anteprima dei messaggi già scaricati: " +
+                        "tocca un codice per copiarlo. Se un codice è solo nel corpo " +
+                        "dell'email, apri il messaggio: lì l'estrazione usa il testo completo."
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SuiteButton(
+                        if (state.refreshing) "Aggiorno…" else "Controlla posta",
+                        { scope.launch { onMessage(state.refresh()) } },
+                        enabled = !state.refreshing &&
+                            state.activeAccounts.isNotEmpty(),
+                        icon = Icons.Filled.Refresh,
+                    )
+                }
+                if (state.refreshing) CircularProgressIndicator()
+                if (state.accounts.isEmpty()) {
+                    MutedText(
+                        "Prima crea un indirizzo nella sezione Caselle: " +
+                            "i codici di conferma arriveranno qui."
+                    )
+                } else if (hits.isEmpty()) {
+                    MutedText(
+                        "Nessun codice in oggetto/anteprima dei messaggi in cache. " +
+                            "Controlla la posta o apri il messaggio che aspetti."
+                    )
+                }
+            }
+        }
+        items(hits, key = { it.message.accountId + it.message.id + it.code }) { hit ->
+            val account = state.accountById(hit.message.accountId)
+            SuiteCard {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    AssistChip(
+                        onClick = {
+                            copyToClipboard(ctx, "Codice", hit.code)
+                            onMessage("Codice copiato: ${hit.code}")
+                        },
+                        label = {
+                            Text(
+                                hit.code, fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1, softWrap = false,
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Filled.ContentCopy, contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        },
+                    )
+                    SuiteOutlinedButton(
+                        "Apri messaggio", { onOpenMessage(hit.message) },
+                        icon = Icons.Filled.Password,
+                    )
+                }
+                MutedText(
+                    "${hit.message.fromDisplay.ifBlank { "Mittente sconosciuto" }} · " +
+                        hit.message.subject.ifBlank { "(senza oggetto)" }
+                )
+                MutedText(
+                    (account?.let { "Su ${it.displayName} · ${it.address} · " } ?: "") +
+                        formatDayTime(hit.message.createdAt) +
+                        if (hit.message.seen) "" else " · non letto"
+                )
+            }
+        }
+        item {
+            SuiteCard {
+                CardTitle("Estrai da un testo")
+                BodyText(
+                    "Incolla qui un messaggio o una notifica: i codici vengono " +
+                        "estratti sul telefono, senza rete. Il testo resta in " +
+                        "memoria cambiando sezione finché non lo svuoti."
+                )
+                OutlinedTextField(
+                    value = state.codiciPasteText,
+                    onValueChange = { state.codiciPasteText = it },
+                    label = { Text("Testo da analizzare") },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp),
+                )
+                if (state.codiciPasteText.isNotBlank() && pastedCodes.isEmpty()) {
+                    MutedText("Nessun codice riconosciuto in questo testo.")
+                }
+                if (pastedCodes.isNotEmpty()) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        pastedCodes.forEach { code ->
+                            AssistChip(
+                                onClick = {
+                                    copyToClipboard(ctx, "Codice", code)
+                                    onMessage("Codice copiato: $code")
+                                },
+                                label = {
+                                    Text(
+                                        code, fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1, softWrap = false,
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Filled.ContentCopy,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                },
+                            )
+                        }
+                    }
+                }
+                if (state.codiciPasteText.isNotEmpty()) {
+                    SuiteOutlinedButton(
+                        "Svuota testo", { state.codiciPasteText = "" },
+                        icon = Icons.Filled.Delete,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun MessageDetailScreen(
     state: PostaUiState,
@@ -402,7 +576,10 @@ fun MessageDetailScreen(
 
         detail?.let { d ->
             if (d.text.isNotBlank() && d.html.isNotBlank()) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     SuiteFilterChip(
                         selected = !showHtml, onClick = { showHtml = false },
                         label = { Text("Testo", maxLines = 1, softWrap = false) },
@@ -453,7 +630,10 @@ fun MessageDetailScreen(
                                     )
                                 }
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
                                 SuiteButton(
                                     "Salva in Download",
                                     {
@@ -492,7 +672,10 @@ fun MessageDetailScreen(
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 SuiteOutlinedButton(
                     "Copia testo",
                     {

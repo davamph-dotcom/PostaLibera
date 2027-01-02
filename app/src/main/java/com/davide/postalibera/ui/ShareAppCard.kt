@@ -11,6 +11,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -44,6 +46,7 @@ import kotlinx.coroutines.withContext
  * Condividi PostaLibera: APK base+split via menu di sistema o Download.
  * Il QR locale delle altre app della suite non e' incluso nella v1.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ShareAppCard(onMessage: (String) -> Unit) {
     val ctx = LocalContext.current
@@ -91,7 +94,10 @@ fun ShareAppCard(onMessage: (String) -> Unit) {
                     style = MaterialTheme.typography.bodySmall,
                     fontFamily = FontFamily.Monospace, fontSize = 10.sp,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     Button(
                         modifier = Modifier.suitePressScale(shareInteraction),
                         interactionSource = shareInteraction,

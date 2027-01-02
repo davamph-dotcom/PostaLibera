@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.davide.postalibera.AppState
+import com.davide.postalibera.core.CodeExtractor
 import com.davide.postalibera.data.MailAccount
 import com.davide.postalibera.data.MailMessageSummary
 import com.davide.postalibera.data.Store
@@ -19,8 +20,92 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
+/**
+ * Sezioni v1.2.0 (piano UI suite, una app alla volta): niente più
+ * Home/Indirizzi/Posta, menu "Cosa vuoi fare?" con una sezione alla
+ * volta in testa: Caselle (prima schermata: azioni principali,
+ * indirizzi, provider e ultimi messaggi della vecchia Home),
+ * Messaggi (posta unificata o per indirizzo), Codici (codici trovati
+ * in oggetto/anteprima dei messaggi in cache + estrazione da testo
+ * incollato; nel dettaglio messaggio resta l'estrazione dal corpo
+ * completo), Impostazioni (notifiche, provider, sicurezza, Le tue
+ * app, Aggiornamenti, Condividi app, Info, log). Nessuna funzione
+ * rimossa; Aspetto resta sull'ingranaggio flottante.
+ */
 enum class Tab(val label: String) {
-    HOME("Home"), INDIRIZZI("Indirizzi"), POSTA("Posta"), IMPOSTAZIONI("Impostazioni")
+    CASELLE("Caselle"), MESSAGGI("Messaggi"),
+    CODICI("Codici"), IMPOSTAZIONI("Impostazioni")
+}
+
+/** Sezione principale: prima schermata e destinazione di Indietro. */
+internal fun postaPrimaryTab(): Tab = Tab.CASELLE
+
+/** Descrizione breve della sezione aperta, sotto "Cosa vuoi fare?". */
+internal fun postaSectionHint(tab: Tab): String = when (tab) {
+    Tab.CASELLE -> "Caselle: crea un indirizzo per ogni servizio, " +
+        "copialo, archivialo o eliminalo; da qui controlli la posta."
+    Tab.MESSAGGI -> "Messaggi: posta unificata o per singolo " +
+        "indirizzo, ricerca, solo non letti, allegati e HTML sicuro."
+    Tab.CODICI -> "Codici: quelli trovati in oggetto e anteprima " +
+        "dei messaggi già scaricati, pronti da copiare; apri il " +
+        "messaggio per cercarli nel corpo completo."
+    Tab.IMPOSTAZIONI -> "Impostazioni: notifiche, provider, " +
+        "sicurezza, Le tue app, aggiornamenti, Info e log copiabile."
+}
+
+/**
+ * Stato sempre visibile in testa, qualunque sezione sia aperta:
+ * caselle attive/archiviate, non letti, ultimo controllo, provider
+ * e notifiche. Funzione pura (testabile): legge solo valori già
+ * raccolti, così resta vera anche cambiando sezione.
+ */
+internal fun postaHeaderStatus(
+    activeCount: Int,
+    archivedCount: Int,
+    unreadCount: Int,
+    messageCount: Int,
+    refreshing: Boolean,
+    lastCheckedLabel: String?,
+    providerLabel: String,
+    notificationsOn: Boolean,
+    intervalLabel: String,
+): String = buildString {
+    if (refreshing) append("Controllo posta in corso…\n")
+    append("Caselle: $activeCount attive")
+    if (archivedCount > 0) append(" · $archivedCount archiviate")
+    append(" · Non letti: $unreadCount")
+    append("\nMessaggi in cache: $messageCount")
+    append(" · Ultimo controllo: " + (lastCheckedLabel ?: "mai"))
+    append("\nProvider: $providerLabel (sola ricezione)")
+    append(" · Notifiche: " +
+        if (notificationsOn) "attive (ogni $intervalLabel)" else "spente")
+}
+
+/** Un codice trovato in un messaggio già in cache. */
+data class PostaCodeHit(val code: String, val message: MailMessageSummary)
+
+/**
+ * Codici da oggetto + anteprima (intro) dei messaggi in cache: il
+ * corpo completo non è salvato sul telefono, quindi qui non si
+ * finge di cercarlo; l'estrazione dal corpo resta nel dettaglio
+ * messaggio. Ordine: messaggi più recenti prima (come ricevuti),
+ * stesso codice nello stesso messaggio una volta sola.
+ */
+internal fun postaCodesFromMessages(
+    messages: List<MailMessageSummary>,
+    maxHits: Int = 30,
+): List<PostaCodeHit> {
+    val hits = mutableListOf<PostaCodeHit>()
+    for (m in messages) {
+        for (code in CodeExtractor.extract(m.subject + "\n" + m.intro)) {
+            if (hits.none { it.code == code && it.message.id == m.id &&
+                    it.message.accountId == m.accountId }) {
+                hits += PostaCodeHit(code, m)
+                if (hits.size >= maxHits) return hits
+            }
+        }
+    }
+    return hits
 }
 
 /** Stato UI + operazioni. Le chiamate provider girano su Dispatchers.IO,
@@ -36,6 +121,15 @@ class PostaUiState(ctx: Context) {
     var busy by mutableStateOf(false)
     var refreshing by mutableStateOf(false)
     var lastError by mutableStateOf<String?>(null)
+
+    // Campi in memoria cambiando sezione (v1.2.0): vivono nello
+    // stato, non nella composizione della sezione, così ricerche,
+    // filtri e testo incollato restano come li hai lasciati.
+    var caselleSearch by mutableStateOf("")
+    var caselleFilter by mutableStateOf("attivi")
+    var messaggiSearch by mutableStateOf("")
+    var messaggiUnreadOnly by mutableStateOf(false)
+    var codiciPasteText by mutableStateOf("")
 
     val activeAccounts: List<MailAccount> get() = accounts.filter { !it.archived }
     val allMessages: List<MailMessageSummary>

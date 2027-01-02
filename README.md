@@ -16,7 +16,7 @@ stessa interfaccia, senza rifare le schermate.
 
 ## Funzioni v1
 
-- Tab Home / Indirizzi / Posta / Impostazioni (+ Aspetto dall'ingranaggio).
+- Sezioni Caselle / Messaggi / Codici / Impostazioni con menu "Cosa vuoi fare?" e stato sempre visibile in testa (+ Aspetto dall'ingranaggio, pressione lunga = pannello rapido).
 - Generazione indirizzi via API Mail.tm, etichetta/note, copia negli
   appunti, archiviazione, eliminazione locale o dell'account remoto.
 - Posta unificata o filtrata per indirizzo, ricerca, solo non letti.
@@ -47,7 +47,7 @@ dal sorgente). Licenza GPL-3.0 (vedi LICENSE e NOTICE).
 
 ## Pubblicazione GitHub
 
-- Versione corrente: **1.1.3**
+- Versione corrente: **1.2.0**
 - Storico delle versioni: [CHANGELOG.md](CHANGELOG.md)
 - Licenza: [GPL-3.0](LICENSE). Chi riusa o modifica il codice deve mantenere il progetto open source secondo i termini della licenza.
 - La chiave di firma e le sue password non sono incluse: per compilare una release occorre configurare una propria firma in `keystore.properties` (file escluso da Git).
